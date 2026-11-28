@@ -1019,7 +1019,8 @@
    "name_es": "Plátano",
    "category": "fruit",
    "grams_per_unit": {
-    "cup": 150.0
+    "cup": 150.0,
+    "piece": 120.0
    },
    "density_g_per_ml": 0.634,
    "nutrients": {
