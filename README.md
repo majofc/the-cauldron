@@ -196,7 +196,8 @@ for the lock, so the action code from this public repo never receives arcano's b
 fine-grained PAT, owner `majofc`. Only these repositories:
 `arcano`, `client_manager`, `domum`, `scholomancy`, `scholomancy-console`, `tools_communication`.
 Permission: **Contents: Read-only** (Metadata is added automatically). The action sends it as an HTTP
-header that is masked in the logs, never inside a URL. When it expires, the "Assemble arcano + submodules"
+header that is masked in the logs, never inside a URL. If the secret is missing, that step fails with
+"No read token" and names the secret. When the token expires, the "Assemble arcano + submodules"
 step fails with a 403 and `tests` turns red. To rotate: create a new token with the same scope, then run
 `gh secret set ARCANO_READ_TOKEN --repo majofc/the-cauldron` and
 `gh secret set ARCANO_READ_TOKEN --repo majofc/arcano`, then re-run the failed job. A new private

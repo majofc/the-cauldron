@@ -43,6 +43,10 @@ runs:
         CAULDRON_REF: ${{ inputs.cauldron-ref }}
       run: |
         set -euo pipefail
+        if [ -z "$TOKEN" ]; then
+          echo "::error::No read token: set the ARCANO_READ_TOKEN secret (the-cauldron README → CI)."
+          exit 1
+        fi
         git config --global --add safe.directory '*'
         git config --global advice.detachedHead false
         # Authenticate via a header (as actions/checkout does) so the token never
