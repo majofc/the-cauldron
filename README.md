@@ -159,3 +159,52 @@ Effectiveness from `channel` (database, Django shell or admin; PostHog doesn't s
 
 **LLM evaluation**: `tests/mcp_eval_prompts.md` — 18 prompts (ES/EN) with the tool each should pick. Run them by
 hand against Claude before changing tool names, descriptions or schemas, and log the run in that file.
+
+---
+
+## CI — the `tests` check (#139)
+
+`.github/workflows/tests.yml` runs this app's pytest suite in GitHub Actions. The steps live in
+`.github/actions/cauldron-suite/` (a composite action), which arcano's `render-deploy.yml` uses too.
+
+**When it runs:** PRs into `develop`/`main` that are ready for review (opened, reopened, a new push, or a
+draft marked "Ready for review"), and pushes to `develop` and `main`. Drafts and fork PRs don't run.
+Neither do changes that only touch `**.md` or `.claude/**`. A new push cancels the previous run of the
+same PR.
+
+**What it runs:** the tests can only run inside arcano (private), so the job clones arcano's `develop` and
+every submodule at its own `develop` (arcano's pointers lag until `deploy-main`). It then replaces
+`the_cauldron/` with the commit under test and runs `python -m pytest the_cauldron --create-db -n auto`
+in `python:3.11-slim` against Postgres 16. That's the same image as arcano's Dockerfile, so the Playwright
+visual tests match the committed baselines. This repo is public, so its logs are too, and tracebacks are
+trimmed to `--tb=line` (test id, file:line, message) so private arcano code never shows up in them. To
+debug a failure, run that test locally. Visual-test failures upload their `*.actual.png` as the
+`cauldron-test-failures` artifact.
+
+**Branch protection:** `develop` requires `tests`, so a red, draft or unchecked PR can't be merged. Admins
+can still bypass (`enforce_admins: false`). That's how an `.md`-only PR gets merged, since no check is
+created for it. `main` requires nothing: `deploy-main` pushes a merge commit straight to it.
+
+**Deploy lock:** on every push to arcano's `main`, `render-deploy.yml` reads the `the_cauldron` pointer and
+waits up to 30 min for that commit's `tests` check. Green → deploy. Red, missing or timed out → it runs the
+suite itself against the exact commit being deployed, and builds the image only if the suite passes.
+Otherwise production stays on the previous image. `deploy-main` also refuses to promote when this repo's
+`develop` head isn't green.
+
+**`ARCANO_READ_TOKEN`** (a secret in **both** this repo and arcano; arcano's `render-deploy.yml` uses it
+for the lock, so the action code from this public repo never receives arcano's broader `GH_PAT`): a
+fine-grained PAT, owner `majofc`. Only these repositories:
+`arcano`, `client_manager`, `domum`, `scholomancy`, `scholomancy-console`, `tools_communication`.
+Permission: **Contents: Read-only** (Metadata is added automatically). The action sends it as an HTTP
+header that is masked in the logs, never inside a URL. If the secret is missing, that step fails with
+"No read token" and names the secret. When the token expires, the "Assemble arcano + submodules"
+step fails with a 403 and `tests` turns red. To rotate: create a new token with the same scope, then run
+`gh secret set ARCANO_READ_TOKEN --repo majofc/the-cauldron` and
+`gh secret set ARCANO_READ_TOKEN --repo majofc/arcano`, then re-run the failed job. A new private
+submodule in arcano must be added to the token, or checkout fails the same way.
+
+**Known false failures:**
+- A PR that depends on an unmerged change in another submodule fails here, because CI uses the other
+  repos' `develop`. Merge the dependency first, then re-run.
+- A change in arcano itself (settings, `requirements.txt`) can break these tests without triggering this
+  workflow. The deploy lock catches it on `main`. To check earlier, re-run the latest `develop` run.

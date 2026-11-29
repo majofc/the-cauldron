@@ -3,3 +3,6 @@ __pycache__/
 *.sqlite3
 .local/
 .DS_Store
+
+# Visual-test failure output (uploaded as a CI artifact instead)
+*.actual.png
