@@ -136,9 +136,10 @@ def test_band_level_zero_is_still_prescribable(seeded, user):
 def test_trial_with_a_weightless_handle_never_prescribes_zero(user, press):
     _zero_handle_profile(user)
     _retake_onto(user, press, Exercise.objects.get(name="Dumbbell Romanian Deadlift"))
-    loads = list(_load_prescriptions(user).values_list("target_load", flat=True))
+    # Keyed by exercise: which day each one lands on (and so the row order) isn't fixed.
+    loads = dict(_load_prescriptions(user).values_list("exercise__name", "target_load"))
     # Press: 10 clears its threshold of 8 by 25% → one step. RDL: 10 < 15 → lightest.
-    assert loads == [5.0, 2.5]
+    assert loads == {press.name: 5.0, "Dumbbell Romanian Deadlift": 2.5}
 
 
 def test_de_loading_never_drops_to_zero(user, press):
