@@ -92,7 +92,7 @@ def test_new_trial_over_active_program_is_recorded(athlete):
     assert body["idempotent"] is False
     assert body["assessment"]["uuid"] != first["assessment"]["uuid"]
     assert {p["value"] for p in body["peer"]} == {9}
-    assert Program.objects.filter(user=athlete, is_active=True).get().uuid == body["program"]["uuid"]
+    assert str(Program.objects.filter(user=athlete, is_active=True).get().uuid) == body["program"]["uuid"]
     assert forge.retest_status(athlete)["days_since_last_trial"] == 0
 
 
