@@ -2427,8 +2427,26 @@ def _current_submission(user) -> "TrialSubmission | None":
     return TrialSubmission(assessment, program, peer, idempotent=True)
 
 
+# A new-Trial submit identical to the Trial completed this recently is a retry
+# (double tap, network retry), not a second Trial.
+TRIAL_RETRY_WINDOW = timedelta(minutes=10)
+
+
+def _is_retry_of(current: "TrialSubmission", results) -> bool:
+    """Whether ``results`` repeats ``current``'s Trial, completed moments ago."""
+    completed = current.assessment.completed_at
+    if completed is None or completed < timezone.now() - TRIAL_RETRY_WINDOW:
+        return False
+    try:
+        submitted = {str(r.get("pattern_key")): int(r.get("reps_or_seconds")) for r in results}
+    except (TypeError, ValueError):
+        return False
+    recorded = {p["pattern_key"]: p["value"] for p in current.peer}
+    return submitted == recorded
+
+
 @transaction.atomic
-def submit_assessment(user, results, *, channel=None) -> TrialSubmission:
+def submit_assessment(user, results, *, channel=None, new_trial=False) -> TrialSubmission:
     """Record the Trial's AMRAP results, place each pattern and forge the program.
 
     ``results``: ``[{"pattern_key", "tested_exercise" (uuid), "reps_or_seconds"}]``.
@@ -2441,7 +2459,10 @@ def submit_assessment(user, results, *, channel=None) -> TrialSubmission:
     profile row, and a submit that finds no open assessment while a Program is
     active is a retry (double tap, network retry, MCP replay). It writes nothing
     and returns the current assessment + Program with ``idempotent=True``. A
-    deliberate redo goes through ``retake_assessment`` first.
+    deliberate redo goes through ``retake_assessment`` first — or passes
+    ``new_trial=True`` (the web Trial form: the user filled it in on purpose),
+    which opens the fresh assessment here unless the results repeat a Trial
+    completed within ``TRIAL_RETRY_WINDOW``.
     """
     if not results:
         raise TrialInputError(_("results required."))
@@ -2454,7 +2475,7 @@ def submit_assessment(user, results, *, channel=None) -> TrialSubmission:
     )
     if session is None:
         current = _current_submission(user)
-        if current is not None:
+        if current is not None and (not new_trial or _is_retry_of(current, results)):
             return current
         session = retake_assessment(user, channel=channel)
     blocked = blocked_exercise_ids(user)

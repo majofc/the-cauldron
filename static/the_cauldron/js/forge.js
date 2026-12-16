@@ -1264,8 +1264,16 @@
     showLoader(true);
     try {
       // No split to choose any more — every program is one all-patterns day.
-      const res = await api("assessment/", { method: "POST", body: { results } });
+      // ``new_trial``: filling the form in is a fresh Trial even over an active
+      // program (the retest banner lands here without a retake).
+      const res = await api("assessment/", { method: "POST", body: { results, new_trial: true } });
       showLoader(false);
+      if (res.idempotent) {
+        // Nothing was recorded — never celebrate the previous Trial's flames.
+        notify(t("trial_already_recorded"));
+        switchTab("today");
+        return;
+      }
       await showResults({
         peer: res.peer || [],
         title: t("trial_verdict"),

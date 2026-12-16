@@ -136,6 +136,7 @@ def forge_strings():
         "err_forge_program": _("Couldn't forge the program."),
         "retake_confirm": _("Retake the Trial? Your current program will be replaced (history is kept)."),
         "retake_opened": _("Fresh Trial opened. Enter your new results."),
+        "trial_already_recorded": _("This Trial was already recorded."),
         "err_retake": _("Couldn't start a retake."),
         # Today / unfinished session
         "no_program": _("No program yet — take the Trial."),

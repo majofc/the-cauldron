@@ -490,6 +490,9 @@ msgstr "¿Repetir la Prueba? Tu programa actual se reemplazará (el historial se
 msgid "Fresh Trial opened. Enter your new results."
 msgstr "Nueva Prueba abierta. Captura tus nuevos resultados."
 
+msgid "This Trial was already recorded."
+msgstr "Esta Prueba ya estaba registrada."
+
 #: forge_i18n.py:139
 msgid "Couldn't start a retake."
 msgstr "No se pudo iniciar la repetición."
