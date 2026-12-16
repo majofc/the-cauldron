@@ -165,6 +165,8 @@ REAGENTS = [
 # Facts USDA has no portion data for. Water is 1 g/ml by definition.
 OVERRIDES = {
     175103: {"density_g_per_ml": 1.0, "grams_per_unit": {"cup": 236.59, "tbsp": 14.79, "tsp": 4.93}},
+    # Almonds: one kernel, from USDA's "1 oz (23 whole kernels)" = 28.35 g.
+    170567: {"grams_per_unit": {"cup": 143.0, "piece": 1.2}},
 }
 
 
