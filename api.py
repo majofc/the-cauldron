@@ -282,7 +282,9 @@ class AssessmentView(ForgeApiMixin, APIView):
             {**row, "tested_exercise": str(row["tested_exercise"])} for row in shape.validated_data["results"]
         ]
         try:
-            sub = forge.submit_assessment(request.user, results)
+            sub = forge.submit_assessment(
+                request.user, results, new_trial=shape.validated_data["new_trial"]
+            )
         except forge.TrialInputError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         if not sub.idempotent:
