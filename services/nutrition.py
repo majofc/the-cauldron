@@ -171,14 +171,16 @@ def set_gauge_visible(user, nutrient, visible):
     its judging and every other view are untouched. Returns the hidden list."""
     if nutrient not in FIELDS:
         raise NutritionInputError(_("Unknown nutrient."))
-    profile = get_profile(user)
-    hidden = [n for n in (profile.journal_hidden_gauges or []) if n in FIELDS and n != nutrient]
-    if not visible:
-        hidden.append(nutrient)
-    hidden.sort(key=FIELDS.index)
-    if hidden != profile.journal_hidden_gauges:
-        profile.journal_hidden_gauges = hidden
-        profile.save(update_fields=["journal_hidden_gauges", "updated_at"])
+    get_profile(user)  # make sure the row exists before locking it
+    with transaction.atomic():  # locked: two quick toggles never drop each other's change
+        profile = CauldronProfile.objects.select_for_update().get(user=user)
+        hidden = [n for n in (profile.journal_hidden_gauges or []) if n in FIELDS and n != nutrient]
+        if not visible:
+            hidden.append(nutrient)
+        hidden.sort(key=FIELDS.index)
+        if hidden != profile.journal_hidden_gauges:
+            profile.journal_hidden_gauges = hidden
+            profile.save(update_fields=["journal_hidden_gauges", "updated_at"])
     return hidden
 
 

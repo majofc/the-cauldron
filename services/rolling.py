@@ -17,8 +17,8 @@ glucose monitor's time in range.
   range. ``uncertain`` (missing data could flip it) is judged but not in range.
 - A window is complete by definition, so it is judged as final: an unmet
   minimum over the last 24 hours is a miss now, whatever comes later.
-- Projection (#132): with ``ahead`` (24h span only, 0–12) up to 12 hourly
-  ticks past now are added, flagged in ``projected``. Their windows also hold
+- Projection (#132): with ``ahead`` (24h span only, 0–24; more is clamped to 24, and
+  the 7d span ignores it) up to 24 hourly ticks past now are added, flagged in ``projected``. Their windows also hold
   entries scheduled in the future and planned meals not eaten yet whose date +
   time falls after now (``planned_as_entries``). Projected ticks are judged like
   any other but never count in ``summary`` or ``daily``.
@@ -42,7 +42,7 @@ from the_cauldron.services.grimoire_nutrition import Total
 SPANS = {"24h": 24, "7d": 7 * 24}
 HISTORY_DAYS = (7, 30, 90)
 JUDGED = (nu.MET, nu.MISSED, nu.UNCERTAIN)
-MAX_AHEAD = 12
+MAX_AHEAD = 24
 
 
 def window_start(end, span):

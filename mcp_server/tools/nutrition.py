@@ -108,7 +108,7 @@ def get_journal(ctx, **args):
         "time_in_range: share of hours the rolling 24-hour window was within each goal (hours with "
         "nothing logged don't count); time_in_range_recommended: the same against the recommended goals "
         "(see get_goals). For 7 and 30 days also by_day_goal: days met / missed / "
-        "uncertain per nutrient, % met and current/best streaks. With ahead (1–12) also projected: the "
+        "uncertain per nutrient, % met and current/best streaks. With ahead (1–24) also projected: the "
         "next hours' 24-hour windows counting meals already scheduled and planned meals not eaten yet — "
         "estimates, each tick projected: true; they never change time_in_range."
     ),
@@ -116,7 +116,7 @@ def get_journal(ctx, **args):
         "type": "object",
         "properties": {
             "days": {"type": "integer", "enum": [7, 30, 90], "default": 7},
-            "ahead": {"type": "integer", "minimum": 0, "maximum": 12, "default": 0,
+            "ahead": {"type": "integer", "minimum": 0, "maximum": 24, "default": 0,
                       "description": "Hours to project past now (estimates)."},
         },
         "additionalProperties": False,

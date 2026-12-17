@@ -335,8 +335,9 @@ class IntakeViewSet(UserTimezoneMixin, viewsets.ModelViewSet):
     def window(self, request):
         """``?end=<iso>&span=24h|7d`` — the entries the gauges count at ``end``
         (default now), newest first, plus the uneaten plans from that day on
-        (#124). A naive ``end`` is the user's clock; at most now + 12 h, so a
-        projected tick (#132) lists what is already scheduled."""
+        (#124). A naive ``end`` is the user's clock; at most now + 24 h, so a
+        projected tick (#132) lists what is already scheduled, and at least a
+        year back."""
         span = request.query_params.get("span", "24h")
         if span not in rolling.SPANS:
             return Response({"detail": _("Use span 24h or 7d.")}, status=status.HTTP_400_BAD_REQUEST)
@@ -350,8 +351,15 @@ class IntakeViewSet(UserTimezoneMixin, viewsets.ModelViewSet):
             if parsed is None:
                 return Response({"detail": _("Use a date and time like 2026-10-15T18:00.")},
                                 status=status.HTTP_400_BAD_REQUEST)
-            end = nutrition.localize(parsed, self.tz) if timezone.is_naive(parsed) else parsed
-            end = min(end, timezone.now() + timedelta(hours=rolling.MAX_AHEAD))
+            now = timezone.now()
+            try:
+                end = nutrition.localize(parsed, self.tz) if timezone.is_naive(parsed) else parsed
+                # Floored a year back so a far-past ``end`` can't overflow the
+                # window arithmetic.
+                end = max(min(end, now + timedelta(hours=rolling.MAX_AHEAD)), now - timedelta(days=366))
+            except OverflowError:
+                return Response({"detail": _("Use a date and time like 2026-10-15T18:00.")},
+                                status=status.HTTP_400_BAD_REQUEST)
         data = payloads.window_payload(request.user, span, end, self.tz, request)
         data.pop("_entries")
         return Response(data)
@@ -392,12 +400,13 @@ class RollingView(UserTimezoneMixin, APIView):
         if span not in rolling.SPANS or days not in rolling.HISTORY_DAYS:
             return Response({"detail": _("Use span 24h or 7d and 7, 30 or 90 days.")},
                             status=status.HTTP_400_BAD_REQUEST)
+        # ``ahead`` past 24 is clamped and the 7d span ignores it (``rolling``).
         try:
             ahead = int(request.query_params.get("ahead", 0))
         except ValueError:
             ahead = -1
-        if not 0 <= ahead <= rolling.MAX_AHEAD or (ahead and span != "24h"):
-            return Response({"detail": _("Project 0 to 12 hours ahead, on the 24-hour window only.")},
+        if ahead < 0:
+            return Response({"detail": _("Use a whole number of hours ahead, 0 to 24.")},
                             status=status.HTTP_400_BAD_REQUEST)
         return Response(rolling.rolling(request.user, span, days, ahead=ahead))
 

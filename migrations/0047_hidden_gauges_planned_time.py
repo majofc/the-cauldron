@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("the_cauldron", "0045_micronutrients_more"),
+        ("the_cauldron", "0046_micronutrients_more"),
     ]
 
     operations = [

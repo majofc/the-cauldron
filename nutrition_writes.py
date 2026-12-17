@@ -126,9 +126,12 @@ def apply_plan(user, meal, data, *, channel=None):
         meal.spell_title = spell.title
     elif meal.spell_id is None and meal._state.adding:
         raise NutritionInputError(_("Choose a spell."))
+    slot_before = meal.slot
     for field in ("date", "slot", "time", "quantity", "unit", "order"):
         if field in data and data[field] is not None:
             setattr(meal, field, data[field])
+    if meal.slot != slot_before and data.get("time") is None:
+        meal.time = None  # moved to another slot: take that slot's time below
     if meal.date is None:
         meal.date = nutrition.today_for(user)
     if not meal.slot:
@@ -149,7 +152,8 @@ class PlanConflict(Exception):
 
 def eat_plan(user, meal_pk, data, *, channel=None):
     """Log a planned meal as eaten: an ``IntakeEntry`` at the planned date and
-    time unless another time is given (#132), with the planned amount unless
+    time, or now if that is still ahead (marking it eaten means it was eaten),
+    unless another time is given (#132), with the planned amount unless
     another is given, linked back to the plan item. Locked and re-checked, so
     a double tap can't log the meal twice."""
     with transaction.atomic():
@@ -158,7 +162,11 @@ def eat_plan(user, meal_pk, data, *, channel=None):
             raise PlanConflict(_("Already marked as eaten."))
         if meal.spell is None or not grimoire.can_read(meal.spell, user):
             raise PlanConflict(_("That spell is private or no longer exists."))
-        eaten_at = data.get("eaten_at") or datetime.combine(meal.date, meal.time or time(12, 0))
+        eaten_at = data.get("eaten_at")
+        if not eaten_at:
+            planned = nutrition.localize(datetime.combine(meal.date, meal.time or time(12, 0)),
+                                         nutrition.user_tz(user))
+            eaten_at = min(planned, timezone.now())
         entry = apply_entry(user, {
             "source": IntakeEntry.Source.SPELL,
             "spell": meal.spell.uuid,

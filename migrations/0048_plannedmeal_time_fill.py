@@ -17,7 +17,7 @@ def fill(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("the_cauldron", "0046_hidden_gauges_planned_time"),
+        ("the_cauldron", "0047_hidden_gauges_planned_time"),
     ]
 
     operations = [

@@ -542,7 +542,7 @@ Intake entries logged before #104 were marked `added_sugar_g` missing (in `missi
 migration 0033 — unknown, never 0.
 **#125 micronutrients**: the 12 are in `build_grimoire_reagents.NUTRIENT_NUMBERS` and `seed_grimoire.BACKFILL`; the
 seed JSON got them from the same USDA SR Legacy records (FDC API). Non-USDA seed/staff reagents (Mexican Coca-Cola)
-keep them null until researched. Migration 0045 marked them missing on every older entry. `manage.py
+keep them null until researched. Migration 0046 marked them missing on every older entry. `manage.py
 fill_micronutrients --file <json>` applies researched values (uuid → values, nulls only, `nutrients_estimated`);
 `manage.py backfill_micronutrients` then fills all-time history where an entry still misses them and its reagent /
 readable spell now knows them (`breakdown.backfill_entries`, flags `basis.estimated`, never changes a known value).
@@ -633,7 +633,7 @@ Third part of The Cauldron (#80–#84). Models in `models/nutrition.py`; rules i
 | `CauldronProfile` | 1:1 user, `timezone` (IANA, default `America/Mexico_City`). A day = midnight–midnight there. `language` ("" = never chosen; see "Switcher + memory", #87). Body data (#105): `birth_year`, `sex` (male/female/undisclosed), `weight_kg` (20–400), `activity_level` (sedentary/moderate/vigorous, "" = unknown); `age(today)` by birth year. Lazy (`nutrition.get_profile`) |
 | `NutrientGoal` | per nutrient, `kind` at_least/at_most/between, `min_value`/`max_value`, active on `valid_from ≤ day < valid_to`. **Versioned**: a change closes the active row (`valid_to = today`) and opens a new one; no row = no goal. Unique active row per (user, nutrient). A row with `valid_to == valid_from` (changed twice in a day) was never active and is skipped |
 | `IntakeEntry` | `eaten_at` (aware) + `local_date` (fixed at log time in the user's tz), `source` spell/reagent/quick, `basis` (per-100 g snapshot + `serving_g`), `nutrients` (known totals), `missing` (per-nutrient count). Changing the amount rescales `basis` — editing the spell later never rewrites history |
-| `PlannedMeal` | `date`, `slot`, `time` (#132, required, user's clock; default by slot `SLOT_TIMES`: 08:00/14:00/17:00/20:00 — migrations 0046–0047 filled old rows), `spell` (SET_NULL) + `spell_title` snapshot, `quantity`/`unit` (serving/g), `intake_entry` (1:1, set by `eat/`, which defaults `eaten_at` to its date + time; deleting the entry re-plans it) |
+| `PlannedMeal` | `date`, `slot`, `time` (#132, required, user's clock; default by slot `SLOT_TIMES`: 08:00/14:00/17:00/20:00 — migrations 0047–0048 filled old rows), `spell` (SET_NULL) + `spell_title` snapshot, `quantity`/`unit` (serving/g), `intake_entry` (1:1, set by `eat/`, which defaults `eaten_at` to its date + time; deleting the entry re-plans it) |
 
 **Legal (#84)** — `legal.CURRENT_VERSIONS` is the single source (terms 1.3, privacy 1.5, consent 1.1; privacy 1.5
 joins #105's body data and #72's sign-up / Google); the
@@ -711,15 +711,15 @@ range %) and `daily` (share of each day in range); `who` (the recommendations, t
 and status dots on each gauge, and two percentages per nutrient. The page
 scrubs and charts these client-side with no further requests (`nutrition.js` → `roll`). The calendar-day
 `adherence/` endpoint (#82) stays but no page uses it now.
-**Projection (#132)**: `rolling/?…&ahead=0–12` (24h only; else 400) adds hourly ticks past now, `projected: true`.
+**Projection (#132)**: `rolling/?…&ahead=0–24` (24h only: more is clamped to 24, 7d ignores it; negative or non-numeric → 400) adds hourly ticks past now, `projected: true`.
 Their windows also count entries scheduled later (`eaten_at` in the future) and uneaten planned meals whose date +
 time is after now (`rolling.planned_as_entries`, nutrients as `eat/` would log them; a gone spell = all missing →
 `uncertain`); a past unmarked plan is ignored, an eaten one counts once (as its entry). Goals are the tick's local
-date's. Projected ticks never enter `summary`/`daily`. The Journal asks `ahead=12`: the scrubber runs to now + 12 h,
+date's. Projected ticks never enter `summary`/`daily`. The Journal asks `ahead=24`: the scrubber runs to now + 24 h,
 the stretch past "now" is drawn apart, a projected tick reads "Projection" with the estimate note; the history chart
 and strip stop at now. MCP `get_adherence {ahead}` adds `projected` ticks; `time_in_range` is unchanged.
 **The list follows the window (#124)**: `GET intake/window/?end=<iso>&span=24h|7d` (consent, user tz; `end` default
-now, capped at now + 12 h) — entries with `end - span < eaten_at ≤ end` (`rolling.entries_in_window`, the same rule as
+now, capped at now + 24 h) — entries with `end - span < eaten_at ≤ end` (`rolling.entries_in_window`, the same rule as
 `rolling/` and `rolling/breakdown/`), newest first with `local_date`, plus `planned`: uneaten plans from the window
 end's date on. "What you ate" re-fetches it when the scrubber settles (250 ms debounce, `journal.seq` guard); an entry
 from another day than the window end shows "yesterday 21:30" / "Tue 3 Oct, 21:30"; uneaten plans sit under "To eat".
@@ -799,7 +799,7 @@ API — never duplicate rules in a tool). Register with `@registry.tool(...)`; e
 Another user's spell text goes in `untrusted_text` (the server `instructions` say it's data).
 Read: `get_today` (#124: the rolling last 24 h — entries newest first, window totals, goals judged final against
 today's goals, uneaten plans from today on, the Forge summary; no calendar day), `get_journal` (≤ 31 days,
-calendar days), `get_adherence` (7/30/90, `ahead` 0–12 → projected ticks), `get_goals`, `get_goal_breakdown`
+calendar days), `get_adherence` (7/30/90, `ahead` 0–24 → projected ticks), `get_goals`, `get_goal_breakdown`
 (#107, same payload as `rolling/breakdown/`), `get_meal_plan`,
 `search_spells` (`have_reagents` → `grimoire.spells_using`), `get_spell`, `search_reagents`, `get_reagent`.
 Write (`cauldron:write`; ✱ = two-step): `log_meal`, `update_meal`✱, `delete_meal`✱, `plan_meal`,

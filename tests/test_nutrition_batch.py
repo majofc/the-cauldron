@@ -1,5 +1,5 @@
 """Nutrition batch: 12 more micronutrients (#125), the Journal list on the
-gauges' window (#124), gauge eyes and goal autosave (#131), and the 12-hour
+gauges' window (#124), gauge eyes and goal autosave (#131), and the 24-hour
 projection with planned meal times (#132).
 
 The user is in America/Mexico_City (UTC−6); "now" is Oct 15 2026, 18:30 local.
@@ -134,7 +134,7 @@ class TestMicronutrients:
             quantity=100, unit="g", grams=100, nutrients={"kcal": 100}, missing={},
             basis={"per_100g": {"kcal": 100}, "missing": {}},
         )
-        module = importlib.import_module("the_cauldron.migrations.0045_micronutrients_more")
+        module = importlib.import_module("the_cauldron.migrations.0046_micronutrients_more")
         module.mark_missing(django_apps, None)
         old.refresh_from_db()
         assert all(old.missing.get(n) == 1 for n in NEW)
@@ -255,6 +255,13 @@ class TestWindowList:
         d = client.get("/cauldron/api/intake/window/?span=7d").json()
         assert [e["nutrients"]["protein_g"] for e in d["entries"]] == [6, 5]
 
+    def test_far_end_is_clamped_not_a_500(self, client, alice, frozen):
+        for end in ("0001-01-01T00:00", "0001-01-01T00:00+05:00", "9999-12-31T23:59"):
+            r = client.get(f"/cauldron/api/intake/window/?span=24h&end={end.replace('+', '%2B')}")
+            assert r.status_code in (200, 400), end
+        d = client.get("/cauldron/api/intake/window/?span=24h&end=1990-01-01T00:00").json()
+        assert d["entries"] == []
+
     def test_sum_matches_the_gauge(self, client, alice, frozen):
         for h in (9, 13, 17):
             eat(alice, at(15, h), protein_g=10 * h)
@@ -314,9 +321,10 @@ class TestProjection:
         eat(alice, at(15, 21), protein_g=5)  # scheduled for later today
         plan(alice, stew, 15, 20)            # 1 serving = 200 g of stew = 40 g protein
         plan(alice, stew, 15, 10)            # already past and not marked: ignored
-        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=12)
-        assert d["projected"][-12:] == [True] * 12 and not any(d["projected"][:-12])
-        now_i = len(d["ticks"]) - 13
+        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=24)
+        assert d["projected"][-24:] == [True] * 24 and not any(d["projected"][:-24])
+        assert d["ticks"][-1] == datetime(2026, 10, 16, 18, 0, tzinfo=MX)  # hourly, up to now + 24 h
+        now_i = len(d["ticks"]) - 25
         assert self._protein(d, now_i) == (40, "missed")
         at_2000 = d["ticks"].index(at(15, 20))
         assert self._protein(d, at_2000)[0] == 80
@@ -328,7 +336,7 @@ class TestProjection:
         entry = eat(alice, at(15, 20), protein_g=40)
         meal.intake_entry = entry
         meal.save()
-        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=12)
+        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=24)
         assert d["values"]["protein_g"][d["ticks"].index(at(15, 21))] == 40
 
     def test_gone_spell_makes_it_uncertain(self, alice, stew):
@@ -336,7 +344,7 @@ class TestProjection:
                                     valid_from=date(2026, 9, 1))
         eat(alice, at(15, 12), protein_g=120, sodium_mg=500)
         plan(alice, None, 15, 20)
-        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=12)
+        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=24)
         assert d["sets"]["mine"]["status"]["sodium_mg"][d["ticks"].index(at(15, 21))] == "uncertain"
 
     def test_after_midnight_uses_that_days_goals(self, alice):
@@ -344,7 +352,7 @@ class TestProjection:
         NutrientGoal.objects.create(user=alice, nutrient="protein_g", kind="at_least", min_value=10,
                                     valid_from=date(2026, 10, 16))
         eat(alice, at(15, 12), protein_g=40)
-        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=12)
+        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=24)
         i = d["ticks"].index(datetime(2026, 10, 16, 1, 0, tzinfo=MX))
         assert d["sets"]["mine"]["low"]["protein_g"][i] == 10
         assert d["sets"]["mine"]["status"]["protein_g"][i] == "met"
@@ -353,14 +361,26 @@ class TestProjection:
         eat(alice, at(15, 12), protein_g=40)
         plan(alice, stew, 15, 20, quantity=3)
         base = rolling.rolling(alice, "24h", 7, now=NOW)
-        ahead = rolling.rolling(alice, "24h", 7, now=NOW, ahead=12)
+        ahead = rolling.rolling(alice, "24h", 7, now=NOW, ahead=24)
         assert base["sets"]["mine"]["summary"] == ahead["sets"]["mine"]["summary"]
         assert base["sets"]["mine"]["daily"] == ahead["sets"]["mine"]["daily"]
 
-    def test_ahead_rejected_on_seven_days(self, client):
-        assert client.get("/cauldron/api/rolling/?span=7d&days=7&ahead=12").status_code == 400
-        assert client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=13").status_code == 400
-        assert client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=12").status_code == 200
+    def test_ahead_clamped_to_24(self, alice):
+        d = rolling.rolling(alice, "24h", 7, now=NOW, ahead=30)
+        assert sum(d["projected"]) == 24
+
+    def test_ahead_ignored_on_seven_days(self, alice):
+        d = rolling.rolling(alice, "7d", 7, now=NOW, ahead=24)
+        assert not any(d["projected"])
+        assert d["ticks"] == rolling.rolling(alice, "7d", 7, now=NOW)["ticks"]
+
+    def test_ahead_api(self, client):
+        assert client.get("/cauldron/api/rolling/?span=7d&days=7&ahead=24").status_code == 200
+        assert client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=30").status_code == 200
+        assert client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=-1").status_code == 400
+        assert client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=x").status_code == 400
+        d = client.get("/cauldron/api/rolling/?span=24h&days=7&ahead=24").json()
+        assert sum(d["projected"]) == 24
 
     def test_mcp_adherence_ahead(self, alice, stew):
         eat(alice, timezone.now() - timedelta(hours=2), protein_g=40)
@@ -374,7 +394,7 @@ class TestProjection:
 
 class TestPlannedTime:
     def test_migration_fills_by_slot(self, alice, stew):
-        module = importlib.import_module("the_cauldron.migrations.0047_plannedmeal_time_fill")
+        module = importlib.import_module("the_cauldron.migrations.0048_plannedmeal_time_fill")
         assert module.SLOT_TIMES["breakfast"] == time(8) and module.SLOT_TIMES["dinner"] == time(20)
 
     def test_api_default_and_custom_time(self, client, stew):
@@ -403,3 +423,19 @@ class TestPlannedTime:
         meal2 = plan(alice, stew, 16, 8, slot="breakfast")
         out = _ok(_token(alice), "mark_planned_meal_eaten", {"id": str(meal2.uuid)})
         assert out["logged"]["time"] == "08:00"
+
+    def test_eating_a_later_plan_early_logs_it_now(self, client, alice, stew, frozen):
+        meal = plan(alice, stew, 15, 20)  # dinner at 20:00, marked eaten at 18:30
+        assert client.post(f"/cauldron/api/plan/{meal.uuid}/eat/", {}, format="json").status_code == 201
+        assert IntakeEntry.objects.get().eaten_at == NOW
+        d = client.get("/cauldron/api/intake/window/?span=24h").json()
+        assert len(d["entries"]) == 1 and d["planned"] == []
+
+    def test_slot_change_takes_the_new_slots_time(self, client, alice, stew):
+        meal = plan(alice, stew, 20, 8, slot="breakfast")
+        r = client.patch(f"/cauldron/api/plan/{meal.uuid}/", {"slot": "dinner"}, format="json")
+        assert r.status_code == 200 and r.json()["time"] == "20:00:00"
+        r = client.patch(f"/cauldron/api/plan/{meal.uuid}/", {"slot": "lunch", "time": "13:15"}, format="json")
+        assert r.json()["time"] == "13:15:00"
+        r = client.patch(f"/cauldron/api/plan/{meal.uuid}/", {"quantity": 2}, format="json")
+        assert r.json()["time"] == "13:15:00"  # no slot change: the time stays

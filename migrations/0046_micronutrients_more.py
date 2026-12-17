@@ -31,7 +31,7 @@ def mark_missing(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("the_cauldron", "0044_swap_down_and_rep_ceiling"),
+        ("the_cauldron", "0045_almond_piece"),
     ]
 
     operations = [

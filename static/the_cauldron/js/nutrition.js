@@ -809,7 +809,7 @@
     const my = ++roll.seq;
     try {
       // One request: scrubbing (also into the projected hours) never asks again.
-      const ahead = roll.span === "24h" ? "&ahead=12" : "";
+      const ahead = roll.span === "24h" ? "&ahead=24" : "";
       const d = await api(`rolling/?span=${roll.span}&days=${roll.days}${ahead}`);
       if (my !== roll.seq) return;
       const kept = roll.data && !roll.follow ? roll.data.ticks[roll.index] : null;
@@ -1755,7 +1755,7 @@
     const planEl = e.target.closest(".nut-plan-item");
     if (planEl && e.target.closest("[data-plan-eat]")) {
       try {
-        // Logged at its planned date and time (#132); the entry stays editable.
+        // Logged at its planned date and time, or now if that is still ahead (#132); the entry stays editable.
         await api(`plan/${encodeURIComponent(planEl.dataset.uuid)}/eat/`, { method: "POST", body: {} });
         toast(t("toast_eaten"));
         refreshAll();
