@@ -1607,7 +1607,8 @@
    "name_es": "Almendras",
    "category": "nut_seed",
    "grams_per_unit": {
-    "cup": 143.0
+    "cup": 143.0,
+    "piece": 1.2
    },
    "density_g_per_ml": 0.604,
    "nutrients": {
