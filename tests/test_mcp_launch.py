@@ -96,10 +96,10 @@ class TestConnectClicked:
 class TestLegalUpdate:
     def test_versions_bumped_and_pages_match(self, db):
         assert legal.CURRENT_VERSIONS[legal.TERMS] == "1.4"  # 1.4: adults only (#115)
-        assert legal.CURRENT_VERSIONS[legal.PRIVACY] == "1.7"  # 1.7: sign-in lockout (arcano#200)
+        assert legal.CURRENT_VERSIONS[legal.PRIVACY] == "1.8"  # 1.8: usage limits + security events (#10)
         privacy = Client().get("/cauldron/privacy/").content.decode()
         terms = Client().get("/cauldron/terms/").content.decode()
-        assert "Version 1.7" in privacy and "AI assistants you connect" in privacy
+        assert "Version 1.8" in privacy and "AI assistants you connect" in privacy
         assert "Sign-in security" in privacy
         assert "Version 1.4" in terms and "7. AI assistants" in terms
 

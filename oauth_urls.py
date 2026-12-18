@@ -20,6 +20,7 @@ from oauth2_provider.views.metadata import OAuthServerMetadataView
 from the_cauldron.oauth_views import (
     CauldronAuthorizationView,
     CauldronResourceMetadataView,
+    CauldronTokenView,
     GuardedRegistrationManagementView,
     GuardedRegistrationView,
 )
@@ -35,7 +36,7 @@ urlpatterns = [
     ),
     path(".well-known/oauth-protected-resource", CauldronResourceMetadataView.as_view(), name="oauth-resource-metadata"),
     path("cauldron/oauth/authorize/", CauldronAuthorizationView.as_view(), name="authorize"),
-    path("cauldron/oauth/token/", dot.TokenView.as_view(), name="token"),
+    path("cauldron/oauth/token/", CauldronTokenView.as_view(), name="token"),
     path("cauldron/oauth/revoke_token/", dot.RevokeTokenView.as_view(), name="revoke-token"),
     path("cauldron/oauth/register/", GuardedRegistrationView.as_view(), name="dcr-register"),
     # RFC 7592: a client reads/updates its own registration with the
