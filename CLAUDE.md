@@ -331,6 +331,26 @@ All DRF — check `the_cauldron/urls.py` for full list. Key groups:
 - **PostHog:** `forge_rung_set` (replaced `rung_changed`), `forge_load_set`, `forge_volume_set` —
   `{pattern_key, direction: up|down|same, source: web|mcp}` (`pattern_key` null for volume).
 
+### Rate limits and security events (#10)
+
+`throttles.py`: rates in `RATES`, overridable per scope from arcano's `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`
+(the defaults live here so a deploy never waits on a settings change; DRF raises on a scope with no rate). Counters
+in the shared DB cache (arcano#200); client IP by DRF's `NUM_PROXIES` (= `TRUSTED_PROXY_COUNT`).
+- `cauldron_user` 120/min per user (per IP signed out) on **every** Cauldron API view via the `CauldronThrottled`
+  mixin — a new API view must inherit it (`tests/test_throttling.py::test_every_api_view_is_throttled`).
+- `cauldron_write` 30/min per user on the heavy writes: `write_throttled = True` (Trial submit, retake) or
+  `write_throttled_actions` (sessions `create`/`log`/`sets`, exercises `block`/`unblock`). Over → 429 + Retry-After.
+- `cauldron_mcp` 60/min per user, checked in `registry.call_tool` → tool error `rate_limited` + `retry_after`.
+- `cauldron_oauth_register` 10/hour per IP and `cauldron_oauth_token` 30/min per OAuth client + IP
+  (`client_and_ip`: claude.ai fetches every user's tokens from a few shared IPs) — `oauth_limited` on
+  `GuardedRegistrationView` / `CauldronTokenView` → 429 + Retry-After + `{"error": "rate_limited", …}`.
+
+`security.py` — logger `the_cauldron.security` (WARNING) + `sentry_sdk.capture_message` (warning; Sentry's logging
+integration only sends ERROR) + PostHog: `rate_limited {surface, scope}`, `oauth_client_registered {client}` (our
+Application pk only), `oauth_token_failed {grant_type, error}` (folded to RFC 6749 enums). Never emails, usernames,
+IPs, client names, redirect URIs or tool arguments. Tests: `conftest._fresh_throttle_counters` clears the cache before
+every DB test; slow endpoints freeze `SimpleRateThrottle.timer` to keep a whole burst inside one window.
+
 ---
 
 ## Serializers (key ones)
@@ -635,8 +655,8 @@ Third part of The Cauldron (#80–#84). Models in `models/nutrition.py`; rules i
 | `IntakeEntry` | `eaten_at` (aware) + `local_date` (fixed at log time in the user's tz), `source` spell/reagent/quick, `basis` (per-100 g snapshot + `serving_g`), `nutrients` (known totals), `missing` (per-nutrient count). Changing the amount rescales `basis` — editing the spell later never rewrites history |
 | `PlannedMeal` | `date`, `slot`, `time` (#132, required, user's clock; default by slot `SLOT_TIMES`: 08:00/14:00/17:00/20:00 — migrations 0047–0048 filled old rows), `spell` (SET_NULL) + `spell_title` snapshot, `quantity`/`unit` (serving/g), `intake_entry` (1:1, set by `eat/`, which defaults `eaten_at` to its date + time; deleting the entry re-plans it) |
 
-**Legal (#84)** — `legal.CURRENT_VERSIONS` is the single source (terms 1.3, privacy 1.5, consent 1.1; privacy 1.5
-joins #105's body data and #72's sign-up / Google); the
+**Legal (#84)** — `legal.CURRENT_VERSIONS` is the single source (terms 1.4, privacy 1.8, consent 1.1; privacy 1.8
+adds #10's usage limits and security events, 1.7 arcano#200's sign-in lockout); the
 legal pages state the same versions. `views.cauldron_page` (login + gate) wraps every Cauldron page: a user
 whose latest terms/privacy version isn't current goes to `the_cauldron:legal-accept` (`/cauldron/accept/?next=`,
 `next` checked with `url_has_allowed_host_and_scheme`). The gate covers **pages only** — Forge/Grimoire APIs

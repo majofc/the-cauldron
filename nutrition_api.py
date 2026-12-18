@@ -51,6 +51,7 @@ from the_cauldron.nutrition_serializers import (
 from the_cauldron.permissions import AdultOnly
 from the_cauldron.services import adherence, age_gate, breakdown, grimoire, legal, nutrition, rolling
 from the_cauldron.services.nutrition import NutritionInputError
+from the_cauldron.throttles import CauldronThrottled
 
 
 class NutritionConsent(BasePermission):
@@ -97,14 +98,14 @@ def _day(request):
 # ── Legal (#84) ─────────────────────────────────────────────────────────────
 
 
-class LegalView(APIView):
+class LegalView(CauldronThrottled, APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         return Response(legal.status(request.user))
 
 
-class LegalAcceptView(APIView):
+class LegalAcceptView(CauldronThrottled, APIView):
     """``{"documents": ["terms", "privacy", "sensitive_consent"]}`` — records an
     acceptance of each document's current version."""
 
@@ -120,7 +121,7 @@ class LegalAcceptView(APIView):
         return Response(legal.status(request.user))
 
 
-class LegalWithdrawView(APIView):
+class LegalWithdrawView(CauldronThrottled, APIView):
     """Withdraw the sensitive-data consent; ``delete_data`` also deletes the
     goals, meal log and plan."""
 
@@ -138,7 +139,7 @@ class LegalWithdrawView(APIView):
 # ── Settings ────────────────────────────────────────────────────────────────
 
 
-class MeView(APIView):
+class MeView(CauldronThrottled, APIView):
     """``GET`` / ``PATCH`` ``{"timezone": "America/Mexico_City"}``."""
 
     permission_classes = [IsAuthenticated, AdultOnly]
@@ -158,7 +159,7 @@ class MeView(APIView):
         return Response(self._payload(request.user))
 
 
-class BodyView(APIView):
+class BodyView(CauldronThrottled, APIView):
     """``GET`` / ``PATCH`` ``{birth_year, sex, weight_kg, activity_level}`` (#105).
     Adding a weight or activity level needs the sensitive-data consent (403
     ``consent_required`` otherwise); clearing them, birth year and sex don't."""
@@ -192,7 +193,7 @@ class BodyView(APIView):
         return Response(self._payload(request.user))
 
 
-class AgeView(APIView):
+class AgeView(CauldronThrottled, APIView):
     """``POST {"birth_year"}`` — the one-time birth year for an account that has
     none yet (#115: Google sign-ups and accounts from before the age rule).
     Never changes one already given: that goes through ``body/``, which a
@@ -220,7 +221,7 @@ class AgeView(APIView):
 # ── Goals (#80) ─────────────────────────────────────────────────────────────
 
 
-class GoalsView(APIView):
+class GoalsView(CauldronThrottled, APIView):
     """``GET`` the active goal set plus the recommended one (``recommended``,
     #105, read-only); ``PUT {"goals": [{nutrient, kind,
     min_value, max_value}]}`` replaces it (a nutrient left out, or with kind
@@ -243,7 +244,7 @@ class GoalsView(APIView):
         return Response(payloads.goals_payload(request.user))
 
 
-class GaugeVisibilityView(APIView):
+class GaugeVisibilityView(CauldronThrottled, APIView):
     """``PATCH goals/gauges/ {"nutrient", "visible"}`` — the Journal gauge eye
     (#131). Unknown nutrient → 400. Returns ``{"hidden_gauges": [...]}``."""
 
@@ -261,7 +262,7 @@ class GaugeVisibilityView(APIView):
         return Response({"hidden_gauges": hidden})
 
 
-class GoalHistoryView(APIView):
+class GoalHistoryView(CauldronThrottled, APIView):
     """Every goal version, newest first per nutrient. Rows replaced on the day
     they were set (never active on any day) are left out."""
 
@@ -274,7 +275,7 @@ class GoalHistoryView(APIView):
 # ── Meal log (#81) ──────────────────────────────────────────────────────────
 
 
-class IntakeViewSet(UserTimezoneMixin, viewsets.ModelViewSet):
+class IntakeViewSet(CauldronThrottled, UserTimezoneMixin, viewsets.ModelViewSet):
     """The user's meal log. ``?date=YYYY-MM-DD`` (their timezone) filters the
     list; ``day/?date=`` adds totals and goal status."""
 
@@ -368,7 +369,7 @@ class IntakeViewSet(UserTimezoneMixin, viewsets.ModelViewSet):
 # ── Adherence (#82) ─────────────────────────────────────────────────────────
 
 
-class AdherenceView(UserTimezoneMixin, APIView):
+class AdherenceView(CauldronThrottled, UserTimezoneMixin, APIView):
     """``?days=7|30`` — met / missed / uncertain / not logged per nutrient,
     % met, streaks and a calendar strip."""
 
@@ -384,7 +385,7 @@ class AdherenceView(UserTimezoneMixin, APIView):
         return Response(adherence.adherence(request.user, days))
 
 
-class RollingView(UserTimezoneMixin, APIView):
+class RollingView(CauldronThrottled, UserTimezoneMixin, APIView):
     """``?span=24h|7d&days=7|30|90`` — the moving window up to now and at every
     hourly tick of the history: values of every nutrient, goal status, goal
     bands and time in range (``services.rolling``)."""
@@ -411,7 +412,7 @@ class RollingView(UserTimezoneMixin, APIView):
         return Response(rolling.rolling(request.user, span, days, ahead=ahead))
 
 
-class BreakdownView(UserTimezoneMixin, APIView):
+class BreakdownView(CauldronThrottled, UserTimezoneMixin, APIView):
     """``?span=24h|7d&end=<tick iso>&nutrient=<key>`` — the goal cauldron
     (``services.breakdown``): top spells/reagents, "others" and the fog."""
 
@@ -426,7 +427,7 @@ class BreakdownView(UserTimezoneMixin, APIView):
         return Response(breakdown.breakdown(request.user, span, end, nutrient))
 
 
-class FillView(UserTimezoneMixin, APIView):
+class FillView(CauldronThrottled, UserTimezoneMixin, APIView):
     """``POST {nutrient, value, reagent | entry}`` — fill one gap (#107).
     ``reagent``: per 100 g, saved on the user's own reagent or on their private
     copy of a catalog one; ``entry``: a quick entry's own total. Marked estimated;
@@ -472,7 +473,7 @@ class FillView(UserTimezoneMixin, APIView):
 # ── Ritual planner (#83) ────────────────────────────────────────────────────
 
 
-class PlanViewSet(UserTimezoneMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
+class PlanViewSet(CauldronThrottled, UserTimezoneMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
                   mixins.DestroyModelMixin, viewsets.GenericViewSet):
     """Planned meals. ``?from=&to=`` (at most 62 days; default this week from
     today). ``day/?date=`` adds each meal's totals and the day's projected

@@ -2,12 +2,12 @@
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
-#
+# 
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 03:59+0000\n"
+"POT-Creation-Date: 2026-12-18 02:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,43 +17,43 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: api.py:58
+#: api.py:59
 msgid "The request body must be a JSON object."
 msgstr "El cuerpo de la solicitud debe ser un objeto JSON."
 
-#: api.py:72
+#: api.py:73
 msgid "Expected an object of set id → values."
 msgstr "Se esperaba un objeto de id de serie → valores."
 
-#: api.py:77
+#: api.py:78
 msgid "Not a set of this session."
 msgstr "No es una serie de esta sesión."
 
-#: api.py:272
+#: api.py:277
 msgid "No active assessment."
 msgstr "No hay una evaluación activa."
 
-#: api.py:417
+#: api.py:424
 msgid "exercise must be an exercise uuid."
 msgstr "exercise debe ser el uuid de un ejercicio."
 
-#: api.py:483 api.py:489 api.py:537 api.py:673
+#: api.py:490 api.py:496 api.py:544 api.py:682
 msgid "No active program."
 msgstr "No hay un programa activo."
 
-#: api.py:491
+#: api.py:498
 msgid "Send weekly_volume_target."
 msgstr "Envía weekly_volume_target."
 
-#: api.py:508
+#: api.py:515
 msgid "Finish or delete your last unfinished session first."
 msgstr "Primero termina o borra tu última sesión sin terminar."
 
-#: api.py:720 api.py:737
+#: api.py:729 api.py:746
 msgid "Session already finalized."
 msgstr "La sesión ya se cerró."
 
-#: api.py:742
+#: api.py:751
 msgid "from_exercise and to_exercise must be exercise uuids."
 msgstr "from_exercise y to_exercise deben ser uuids de ejercicios."
 
@@ -66,7 +66,7 @@ msgstr "Nombre para mostrar"
 msgid "Birth year"
 msgstr "Año de nacimiento"
 
-#: auth_forms.py:50 nutrition_api.py:185 nutrition_api.py:215
+#: auth_forms.py:50 nutrition_api.py:186 nutrition_api.py:216
 #: nutrition_i18n.py:44
 msgid "Your birth year is required."
 msgstr "Tu año de nacimiento es obligatorio."
@@ -79,7 +79,7 @@ msgstr "Debes aceptar los Términos y el Aviso de Privacidad."
 msgid "Enter a year between 1900 and this year."
 msgstr "Escribe un año entre 1900 y este año."
 
-#: auth_forms.py:62 mcp_server/registry.py:137 permissions.py:16
+#: auth_forms.py:62 mcp_server/registry.py:139 permissions.py:16
 msgid "The Cauldron is only for people 18 and older."
 msgstr "El Caldero es solo para personas de 18 años o más."
 
@@ -1737,27 +1737,27 @@ msgstr "Curl nórdico"
 msgid "Ankles anchored, lower your straight body under control. The ultimate hamstring strength feat."
 msgstr "Tobillos anclados, baja tu cuerpo recto con control. La hazaña máxima de fuerza de isquiotibiales."
 
-#: grimoire_api.py:94
+#: grimoire_api.py:95
 msgid "An ingredient with this name already exists."
 msgstr "Ya existe un ingrediente con ese nombre."
 
-#: grimoire_api.py:105
+#: grimoire_api.py:106
 msgid "Only your own ingredients can be edited, until they're approved."
 msgstr "Solo puedes editar tus propios ingredientes, mientras no estén aprobados."
 
-#: grimoire_api.py:148
+#: grimoire_api.py:149
 msgid "Only the recipe's owner can change it."
 msgstr "Solo quien escribió la receta puede cambiarla."
 
-#: grimoire_api.py:246
+#: grimoire_api.py:247
 msgid "Those amounts can't be converted to grams — use g."
 msgstr "Esas cantidades no se pueden convertir a gramos — usa g."
 
-#: grimoire_api.py:339
+#: grimoire_api.py:340
 msgid "Send a JSON object."
 msgstr "Envía un objeto JSON."
 
-#: grimoire_api.py:349 services/nutrition.py:284
+#: grimoire_api.py:350 services/nutrition.py:286
 msgid "This spell has no weighed ingredients."
 msgstr "Este hechizo no tiene ingredientes con peso."
 
@@ -2866,32 +2866,37 @@ msgstr "Las cantidades deben ser 0 o más."
 msgid "Enter the amount you used."
 msgstr "Escribe la cantidad que usaste."
 
-#: mcp_server/registry.py:135
+#: mcp_server/registry.py:137
 msgid "The Cauldron needs your birth year first. Open this page, confirm it, and ask again."
 msgstr "El Caldero necesita primero tu año de nacimiento. Abre esta página, confírmalo y vuelve a preguntar."
 
-#: mcp_server/registry.py:152
+#: mcp_server/registry.py:154
 msgid "Goals, the meal log and the meal plan need your consent to handle sensitive data. Open this page, accept, and ask again."
 msgstr "Las metas, el diario de comidas y el plan necesitan tu consentimiento para tratar datos sensibles. Abre esta página, acepta y vuelve a pedirlo."
 
-#: mcp_server/registry.py:218
+#: mcp_server/registry.py:220
 msgid "Nothing has changed yet. Show this preview to the user; only if they agree, call the tool again with the same arguments and confirm_token."
 msgstr "Todavía no cambió nada. Muestra esta vista previa a la persona; solo si está de acuerdo, vuelve a llamar la herramienta con los mismos argumentos y confirm_token."
 
-#: mcp_server/registry.py:229
+#: mcp_server/registry.py:231
 msgid "That confirmation is expired, already used, or was for different changes. Call the tool again without confirm_token to get a new preview."
 msgstr "Esa confirmación expiró, ya se usó o era para otros cambios. Vuelve a llamar la herramienta sin confirm_token para obtener una vista previa nueva."
 
-#: mcp_server/registry.py:285
+#: mcp_server/registry.py:262 throttles.py:155
+#, python-format
+msgid "Too many requests. Try again in %(seconds)s seconds."
+msgstr "Demasiadas solicitudes. Intenta de nuevo en %(seconds)s segundos."
+
+#: mcp_server/registry.py:291
 msgid "Some values are not valid."
 msgstr "Algunos valores no son válidos."
 
-#: mcp_server/registry.py:295 nutrition_api.py:441 nutrition_api.py:448
-#: nutrition_api.py:455
+#: mcp_server/registry.py:301 nutrition_api.py:450 nutrition_api.py:457
+#: nutrition_api.py:464
 msgid "Not found."
 msgstr "No se encontró."
 
-#: mcp_server/registry.py:299
+#: mcp_server/registry.py:305
 msgid "Something went wrong. Try again."
 msgstr "Algo salió mal. Inténtalo de nuevo."
 
@@ -2903,56 +2908,56 @@ msgstr "Esos resultados ya estaban registrados; este es tu programa actual."
 msgid "Added sugars can't be more than the total sugars."
 msgstr "Los azúcares añadidos no pueden ser más que los azúcares totales."
 
-#: nutrition_api.py:66
+#: nutrition_api.py:67
 msgid "Accept the sensitive-data consent to use goals and the meal log."
 msgstr "Acepta el consentimiento para datos sensibles para usar las metas y el diario de comidas."
 
-#: nutrition_api.py:181
+#: nutrition_api.py:182
 msgid "Give your consent first."
 msgstr "Primero da tu consentimiento."
 
-#: nutrition_api.py:207
+#: nutrition_api.py:208
 msgid "Accept the terms and the privacy notice first."
 msgstr "Primero acepta los Términos y el Aviso de Privacidad."
 
-#: nutrition_api.py:210
+#: nutrition_api.py:211
 msgid "Your birth year is already set."
 msgstr "Tu año de nacimiento ya está registrado."
 
-#: nutrition_api.py:342 services/breakdown.py:66
+#: nutrition_api.py:344 services/breakdown.py:66
 msgid "Use span 24h or 7d."
 msgstr "Usa una ventana de 24h o 7d."
 
-#: nutrition_api.py:351 services/breakdown.py:75
+#: nutrition_api.py:353 nutrition_api.py:362 services/breakdown.py:75
 msgid "Use a date and time like 2026-10-15T18:00."
 msgstr "Usa una fecha y hora como 2026-10-15T18:00."
 
-#: nutrition_api.py:375
+#: nutrition_api.py:384
 msgid "Use 7 or 30 days."
 msgstr "Usa 7 o 30 días."
 
-#: nutrition_api.py:393
+#: nutrition_api.py:402
 msgid "Use span 24h or 7d and 7, 30 or 90 days."
 msgstr "Usa una ventana de 24h o 7d y 7, 30 o 90 días."
 
-#: nutrition_api.py:401
+#: nutrition_api.py:410
 msgid "Use a whole number of hours ahead, 0 to 24."
 msgstr "Usa un número entero de horas hacia adelante, de 0 a 24."
 
-#: nutrition_api.py:432
+#: nutrition_api.py:441
 msgid "Send an object."
 msgstr "Envía un objeto."
 
-#: nutrition_api.py:436 services/breakdown.py:68 services/nutrition.py:141
-#: services/nutrition.py:173 services/nutrition.py:348
+#: nutrition_api.py:445 services/breakdown.py:68 services/nutrition.py:141
+#: services/nutrition.py:173 services/nutrition.py:350
 msgid "Unknown nutrient."
 msgstr "Nutriente desconocido."
 
-#: nutrition_api.py:451
+#: nutrition_api.py:460
 msgid "Choose an ingredient or an entry."
 msgstr "Elige un ingrediente o un registro."
 
-#: nutrition_api.py:507
+#: nutrition_api.py:516
 msgid "This meal is already logged as eaten. Edit the log entry instead."
 msgstr "Ya registraste esta comida; edita su registro en el diario."
 
@@ -3557,7 +3562,7 @@ msgstr "Pide como máximo %(n)s días."
 msgid "Choose what you ate: a spell, an ingredient or a quick entry."
 msgstr "Elige qué comiste: un hechizo, un ingrediente o una entrada rápida."
 
-#: nutrition_writes.py:47 nutrition_writes.py:124 nutrition_writes.py:160
+#: nutrition_writes.py:47 nutrition_writes.py:124 nutrition_writes.py:164
 msgid "That spell is private or no longer exists."
 msgstr "Ese hechizo es privado o ya no existe."
 
@@ -3565,7 +3570,7 @@ msgstr "Ese hechizo es privado o ya no existe."
 msgid "Choose a spell."
 msgstr "Elige un hechizo."
 
-#: nutrition_writes.py:56 services/nutrition.py:317
+#: nutrition_writes.py:56 services/nutrition.py:319
 msgid "Use grams or servings for a spell."
 msgstr "Para un hechizo usa gramos o porciones."
 
@@ -3589,15 +3594,15 @@ msgstr "Para un ingrediente usa un peso, un volumen o piezas."
 msgid "Name what you ate."
 msgstr "Escribe qué comiste."
 
-#: nutrition_writes.py:103 services/nutrition.py:353
+#: nutrition_writes.py:103 services/nutrition.py:355
 msgid "Enter at least one value, e.g. the calories."
 msgstr "Escribe al menos un valor, por ejemplo las calorías."
 
-#: nutrition_writes.py:135
+#: nutrition_writes.py:138
 msgid "Choose a meal: breakfast, lunch, dinner or snack."
 msgstr "Elige una comida: desayuno, comida, cena o colación."
 
-#: nutrition_writes.py:158
+#: nutrition_writes.py:162
 msgid "Already marked as eaten."
 msgstr "Ya está marcado como comido."
 
@@ -3974,11 +3979,11 @@ msgstr "Una meta “entre” necesita un mínimo y un máximo."
 msgid "A goal's minimum can't be above its maximum."
 msgstr "El mínimo de una meta no puede ser mayor que su máximo."
 
-#: services/nutrition.py:328
+#: services/nutrition.py:330
 msgid "That ingredient is gone — use a weight."
 msgstr "Ese ingrediente ya no existe; usa un peso."
 
-#: services/nutrition.py:344
+#: services/nutrition.py:346
 msgid "Send the values as an object."
 msgstr "Envía los valores como un objeto."
 

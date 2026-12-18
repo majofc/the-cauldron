@@ -30,9 +30,10 @@ from the_cauldron.grimoire_serializers import (
 from the_cauldron.models import Casting, GrimoirePreferences, Spell, Tag
 from the_cauldron.permissions import AdultOnly
 from the_cauldron.services import grimoire, grimoire_nutrition, grimoire_scaling, legal, nutrition
+from the_cauldron.throttles import CauldronThrottled
 
 
-class TagViewSet(viewsets.ReadOnlyModelViewSet):
+class TagViewSet(CauldronThrottled, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, AdultOnly]
     serializer_class = TagSerializer
     queryset = Tag.objects.all()
@@ -40,7 +41,7 @@ class TagViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = None
 
 
-class ReagentViewSet(
+class ReagentViewSet(CauldronThrottled,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
@@ -106,7 +107,7 @@ class ReagentViewSet(
         return super().update(request, *args, **kwargs)
 
 
-class SpellViewSet(viewsets.ModelViewSet):
+class SpellViewSet(CauldronThrottled, viewsets.ModelViewSet):
     """CRUD + publish / unpublish / fork.
 
     Filters: ``?scope=all|mine|coven`` (default ``all``; ``coven`` = other
@@ -377,7 +378,7 @@ class SpellViewSet(viewsets.ModelViewSet):
         })
 
 
-class CastingViewSet(
+class CastingViewSet(CauldronThrottled,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
@@ -402,7 +403,7 @@ class CastingViewSet(
         return Response(self.get_serializer(qs, many=True).data)
 
 
-class PreferencesView(APIView):
+class PreferencesView(CauldronThrottled, APIView):
     """``GET`` / ``PATCH`` the user's Grimoire preferences (``unit_system``)."""
 
     permission_classes = [IsAuthenticated, AdultOnly]
