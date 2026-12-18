@@ -20,3 +20,16 @@ def _adults_by_default(request, monkeypatch):
     from the_cauldron.services import age_gate
 
     monkeypatch.setattr(age_gate, "blocked", lambda user, today=None: None)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_throttle_counters(request):
+    """Rate-limit counters (#10) live in the shared DB cache: start every
+    database test from zero so throttles never leak between tests. Tests without
+    the database never touch the cache, and must not open it."""
+    names = set(request.fixturenames)
+    if names & {"db", "transactional_db"} or request.node.get_closest_marker("django_db"):
+        request.getfixturevalue("transactional_db" if "transactional_db" in names else "db")
+        from django.core.cache import cache
+
+        cache.clear()

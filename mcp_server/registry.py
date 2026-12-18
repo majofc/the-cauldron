@@ -3,8 +3,9 @@
 Every ``tools/call`` goes through ``call_tool``, in this order: known tool →
 token scope → input schema → consent (nutrition tools) → run in the user's
 language and timezone → JSON result or an actionable error → one PostHog
-event. A DRF-style throttle (scope ``cauldron_mcp``) would slot in here
-without touching any tool.
+event. The ``cauldron_mcp`` rate (``throttles.mcp_allow``, per user) is checked
+first: over it, every tool answers a ``rate_limited`` error with
+``retry_after`` seconds until the window frees up (#10).
 
 A tool is a function ``handler(ctx, **arguments) -> dict`` registered with
 ``@tool(...)``. Read tools need ``cauldron:read``; write tools
@@ -40,6 +41,7 @@ from django.utils.translation import gettext as _
 from jsonschema import Draft202012Validator
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from the_cauldron import throttles
 from the_cauldron.mcp_server.errors import INVALID_PARAMS, InsufficientScope, ProtocolError, ToolError
 from the_cauldron.models import McpConfirmation, McpIdempotency
 from the_cauldron.nutrition_writes import PlanConflict
@@ -255,6 +257,10 @@ def call_tool(ctx, name, arguments):
         request_id = arguments.pop("client_request_id", None)
         token = arguments.pop("confirm_token", None)
         with translation.override(ctx.language), timezone.override(ctx.tz):
+            wait = throttles.mcp_allow(ctx.user)
+            if wait is not None:
+                raise ToolError("rate_limited", _("Too many requests. Try again in %(seconds)s seconds.")
+                                % {"seconds": wait}, retry_after=wait)
             blocked = age_error(ctx)
             if blocked:
                 raise blocked

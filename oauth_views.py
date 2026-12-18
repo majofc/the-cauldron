@@ -38,7 +38,7 @@ from oauth2_provider.models import (
     get_grant_model,
     get_refresh_token_model,
 )
-from oauth2_provider.views import AuthorizationView
+from oauth2_provider.views import AuthorizationView, TokenView
 from oauth2_provider.views.dynamic_client_registration import (
     DynamicClientRegistrationManagementView,
     DynamicClientRegistrationView,
@@ -49,9 +49,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from the_cauldron import security, throttles
 from the_cauldron.client_identity import name_allowed
 from the_cauldron.models import McpConnection
 from the_cauldron.views import cauldron_page
+from the_cauldron.throttles import CauldronThrottled
 
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
 
@@ -136,11 +138,42 @@ def _reserved_name_error(request):
     return None
 
 
-class GuardedRegistrationView(DynamicClientRegistrationView):
-    """RFC 7591 registration, refusing names reserved for Anthropic's clients."""
+def _response_json(response):
+    try:
+        data = json.loads(response.content or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
+
+class GuardedRegistrationView(DynamicClientRegistrationView):
+    """RFC 7591 registration, refusing names reserved for Anthropic's clients.
+    Rate limited per IP (``cauldron_oauth_register``, #10); a registration is a
+    security event carrying only our internal id of the client."""
+
+    @throttles.oauth_limited("cauldron_oauth_register", "oauth_register")
     def post(self, request, *args, **kwargs):
-        return _reserved_name_error(request) or super().post(request, *args, **kwargs)
+        response = _reserved_name_error(request) or super().post(request, *args, **kwargs)
+        if response.status_code == 201:
+            client_id = _response_json(response).get("client_id")
+            app = get_application_model().objects.filter(client_id=client_id).only("pk").first()
+            if app is not None:
+                security.oauth_client_registered(app.pk)
+        return response
+
+
+class CauldronTokenView(TokenView):
+    """DOT's token endpoint, rate limited per OAuth client + IP
+    (``cauldron_oauth_token``, #10).
+    A refused grant is a security event with only its grant type and error code."""
+
+    @throttles.oauth_limited("cauldron_oauth_token", "oauth_token", key=throttles.client_and_ip)
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code >= 400:
+            security.oauth_token_failed(request.POST.get("grant_type", ""),
+                                        _response_json(response).get("error", ""))
+        return response
 
 
 class GuardedRegistrationManagementView(DynamicClientRegistrationManagementView):
@@ -164,7 +197,7 @@ class McpConnectionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class McpConnectionsView(APIView):
+class McpConnectionsView(CauldronThrottled, APIView):
     """``GET /cauldron/api/mcp/connections/`` — the user's connected assistants."""
 
     permission_classes = [IsAuthenticated]
@@ -182,7 +215,7 @@ def revoke_connection(conn):
         conn.delete()
 
 
-class McpConnectionDetailView(APIView):
+class McpConnectionDetailView(CauldronThrottled, APIView):
     """``DELETE /cauldron/api/mcp/connections/{uuid}/`` — disconnect: the
     client's tokens for this user stop working immediately."""
 
@@ -234,7 +267,7 @@ def mcp_info_view(request):
     })
 
 
-class McpConnectClickView(APIView):
+class McpConnectClickView(CauldronThrottled, APIView):
     """``POST /cauldron/api/mcp/connect-clicked/`` ``{"target": claude_ai|desktop|code|gemini}``
     — the info page's copy/connect buttons. Only the enum reaches PostHog."""
 

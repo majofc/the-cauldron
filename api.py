@@ -36,6 +36,7 @@ from the_cauldron.serializers import (
     WorkoutSessionSerializer,
 )
 from the_cauldron.services import forge
+from the_cauldron.throttles import CauldronThrottled
 
 
 class ForgeApiMixin:
@@ -86,16 +87,18 @@ def _set_values_or_errors(session, data):
     return clean, None
 
 
-class PatternViewSet(viewsets.ReadOnlyModelViewSet):
+class PatternViewSet(CauldronThrottled, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, AdultOnly]
     serializer_class = MovementPatternSerializer
     queryset = MovementPattern.objects.all()
     lookup_field = "uuid"
 
 
-class ExerciseViewSet(ForgeApiMixin, viewsets.ReadOnlyModelViewSet):
+class ExerciseViewSet(CauldronThrottled, ForgeApiMixin, viewsets.ReadOnlyModelViewSet):
     """Catalog of exercises, optionally filtered to the user's owned equipment
     via ?equipment=mine."""
+
+    write_throttled_actions = ("block", "unblock")  # cauldron_write (#10)
 
     permission_classes = [IsAuthenticated, AdultOnly]
     serializer_class = ExerciseSerializer
@@ -143,7 +146,7 @@ class ExerciseViewSet(ForgeApiMixin, viewsets.ReadOnlyModelViewSet):
         return Response({"unblocked": str(exercise.uuid)})
 
 
-class CatalogView(ForgeApiMixin, APIView):
+class CatalogView(CauldronThrottled, ForgeApiMixin, APIView):
     """Full exercise catalog grouped by equipment, annotated with the user's
     blocks and (for blocked moves) the substitute that would be used.
 
@@ -235,7 +238,7 @@ class CatalogView(ForgeApiMixin, APIView):
         return Response({"groups": result})
 
 
-class EquipmentProfileView(ForgeApiMixin, APIView):
+class EquipmentProfileView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET/PUT the current user's equipment profile."""
 
     permission_classes = [IsAuthenticated, AdultOnly]
@@ -254,7 +257,7 @@ class EquipmentProfileView(ForgeApiMixin, APIView):
         return Response(serializer.data)
 
 
-class AssessmentView(ForgeApiMixin, APIView):
+class AssessmentView(CauldronThrottled, ForgeApiMixin, APIView):
     """POST AMRAP results → place the user and generate a program.
 
     Body: {"results": [
@@ -263,6 +266,8 @@ class AssessmentView(ForgeApiMixin, APIView):
     A ``split`` key is accepted and ignored — every program is one all-patterns
     day now — so an older cached client still forges a program.
     """
+
+    write_throttled = True  # cauldron_write on the Trial submit (#10)
 
     permission_classes = [IsAuthenticated, AdultOnly]
 
@@ -282,7 +287,9 @@ class AssessmentView(ForgeApiMixin, APIView):
             {**row, "tested_exercise": str(row["tested_exercise"])} for row in shape.validated_data["results"]
         ]
         try:
-            sub = forge.submit_assessment(request.user, results)
+            sub = forge.submit_assessment(
+                request.user, results, new_trial=shape.validated_data["new_trial"]
+            )
         except forge.TrialInputError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         if not sub.idempotent:
@@ -303,8 +310,10 @@ class AssessmentView(ForgeApiMixin, APIView):
         )
 
 
-class RetakeAssessmentView(ForgeApiMixin, APIView):
+class RetakeAssessmentView(CauldronThrottled, ForgeApiMixin, APIView):
     """POST → deactivate current assessment/program, open a fresh assessment."""
+
+    write_throttled = True  # cauldron_write (#10)
 
     permission_classes = [IsAuthenticated, AdultOnly]
 
@@ -325,7 +334,7 @@ def _live_prescription(request, presc_uuid):
     )
 
 
-class ProgressionActionView(ForgeApiMixin, APIView):
+class ProgressionActionView(CauldronThrottled, ForgeApiMixin, APIView):
     """Accept (climb) or deny (hold) a parked difficulty unlock for one
     prescription. POST /progression/<presc_uuid>/<accept|deny>/ — any other
     action is a 404 from routing (#10)."""
@@ -357,7 +366,7 @@ class RegressionActionView(ProgressionActionView):
     event = "regression"
 
 
-class CeilingNoticeDismissView(ForgeApiMixin, APIView):
+class CeilingNoticeDismissView(CauldronThrottled, ForgeApiMixin, APIView):
     """POST /prescription/<uuid>/ceiling-notice/dismiss/ — hide the #24
     equipment prompt until it applies anew."""
 
@@ -368,7 +377,7 @@ class CeilingNoticeDismissView(ForgeApiMixin, APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class RungOverviewView(ForgeApiMixin, APIView):
+class RungOverviewView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET → every chain on the live program with the rungs the user may move to,
     plus ``by_exercise`` (rung uuid → prescription uuid) for the skill tree."""
 
@@ -378,7 +387,7 @@ class RungOverviewView(ForgeApiMixin, APIView):
         return Response(forge.rung_overview(request.user))
 
 
-class SetRungView(ForgeApiMixin, APIView):
+class SetRungView(CauldronThrottled, ForgeApiMixin, APIView):
     """Move a prescription to any performable rung of its chain, up or down.
 
     ``GET /prescription/<presc_uuid>/set-rung/`` — the picker's options.
@@ -466,7 +475,7 @@ class SetLoadView(SetRungView):
         return Response({k: result[k] for k in ("load", "snapped_from", "applied_to")})
 
 
-class ProgramView(ForgeApiMixin, APIView):
+class ProgramView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET the user's active program; ``PATCH {"weekly_volume_target": 16}``
     (4–40, #109) sets the weekly volume and regenerates every pattern's sets."""
 
@@ -512,7 +521,7 @@ def unfinished_gate():
     return {**UNFINISHED_GATE, "detail": _(UNFINISHED_GATE["detail"])}
 
 
-class TodayView(ForgeApiMixin, APIView):
+class TodayView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET → the plan for today. **Writes nothing.**
 
     There is one day, so there is no ``?day=`` to choose. The response is a
@@ -557,7 +566,7 @@ class TodayView(ForgeApiMixin, APIView):
         return Response(payload)
 
 
-class SwapCandidatesView(ForgeApiMixin, APIView):
+class SwapCandidatesView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET → every progression chain the user could swap onto, least-trained
     first.
 
@@ -573,7 +582,7 @@ class SwapCandidatesView(ForgeApiMixin, APIView):
         return Response(forge.swap_candidates(request.user))
 
 
-class RetestReminderDismissView(ForgeApiMixin, APIView):
+class RetestReminderDismissView(CauldronThrottled, ForgeApiMixin, APIView):
     """POST → suppress the retest nudge for a few days (it returns if still due)."""
 
     permission_classes = [IsAuthenticated, AdultOnly]
@@ -584,7 +593,7 @@ class RetestReminderDismissView(ForgeApiMixin, APIView):
         return Response(forge.retest_status(request.user))
 
 
-class AssessmentHistoryView(ForgeApiMixin, APIView):
+class AssessmentHistoryView(CauldronThrottled, ForgeApiMixin, APIView):
     """GET → per-pattern Trial series for the Evolution charts.
 
     One entry per movement pattern, each with its points oldest-first: the raw
@@ -598,7 +607,7 @@ class AssessmentHistoryView(ForgeApiMixin, APIView):
         return Response(forge.trial_history(request.user))
 
 
-class NormsView(ForgeApiMixin, APIView):
+class NormsView(CauldronThrottled, ForgeApiMixin, APIView):
     """Decile reference cutoffs for an exercise, for the Progress chart's peer
     lines. GET ?exercise=<name>."""
 
@@ -609,7 +618,7 @@ class NormsView(ForgeApiMixin, APIView):
         return Response(forge.peer_decile_cutoffs(request.user, name))
 
 
-class ProgressView(ForgeApiMixin, APIView):
+class ProgressView(CauldronThrottled, ForgeApiMixin, APIView):
     """Time-series of completed sessions for the progression chart. Returns one
     point per completed session; the client groups by day/week/month."""
 
@@ -638,7 +647,7 @@ def _exercise_or_400(value):
         return None
 
 
-class SessionViewSet(ForgeApiMixin, mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
+class SessionViewSet(CauldronThrottled, ForgeApiMixin, mixins.DestroyModelMixin, viewsets.ReadOnlyModelViewSet):
     """Saved sessions.
 
     - ``POST /sessions/`` — persist the on-screen plan (first logged value)
@@ -648,6 +657,8 @@ class SessionViewSet(ForgeApiMixin, mixins.DestroyModelMixin, viewsets.ReadOnlyM
     - ``GET /sessions/unfinished/`` — the newest unfinished past session (or null)
     - ``DELETE /sessions/{uuid}/`` — discard an unfinished session (409 if completed)
     """
+
+    write_throttled_actions = ("create", "log", "sets")  # cauldron_write (#10)
 
     permission_classes = [IsAuthenticated, AdultOnly]
     serializer_class = WorkoutSessionSerializer

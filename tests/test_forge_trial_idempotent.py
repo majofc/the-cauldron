@@ -76,6 +76,44 @@ def test_retake_then_submit_creates_new(athlete):
     assert Program.objects.filter(user=athlete, is_active=True).count() == 1
 
 
+def _age_trial(user, days):
+    AssessmentSession.objects.filter(user=user).update(completed_at=timezone.now() - timedelta(days=days))
+
+
+def test_new_trial_over_active_program_is_recorded(athlete):
+    """The retest banner lands on the Trial form without a retake: submitting
+    it must record a fresh Trial, not echo the old one (the lost-Trial bug)."""
+    client = _web(athlete)
+    first = client.post(ASSESS, {"results": _results(athlete)}, format="json").json()
+    _age_trial(athlete, 41)
+    r = client.post(ASSESS, {"results": _results(athlete, 9), "new_trial": True}, format="json")
+    assert r.status_code == 201
+    body = r.json()
+    assert body["idempotent"] is False
+    assert body["assessment"]["uuid"] != first["assessment"]["uuid"]
+    assert {p["value"] for p in body["peer"]} == {9}
+    assert str(Program.objects.filter(user=athlete, is_active=True).get().uuid) == body["program"]["uuid"]
+    assert forge.retest_status(athlete)["days_since_last_trial"] == 0
+
+
+def test_new_trial_identical_recent_submit_is_a_retry(athlete):
+    client = _web(athlete)
+    first = client.post(ASSESS, {"results": _results(athlete), "new_trial": True}, format="json").json()
+    again = client.post(ASSESS, {"results": _results(athlete), "new_trial": True}, format="json")
+    assert again.status_code == 200 and again.json()["idempotent"] is True
+    assert again.json()["assessment"]["uuid"] == first["assessment"]["uuid"]
+    assert AssessmentSession.objects.filter(user=athlete).count() == 1
+
+
+def test_new_trial_same_values_after_window_is_recorded(athlete):
+    client = _web(athlete)
+    client.post(ASSESS, {"results": _results(athlete)}, format="json")
+    _age_trial(athlete, 30)
+    r = client.post(ASSESS, {"results": _results(athlete), "new_trial": True}, format="json")
+    assert r.status_code == 201 and r.json()["idempotent"] is False
+    assert AssessmentSession.objects.filter(user=athlete).count() == 2
+
+
 def test_submit_locks_rows(athlete):
     """Two concurrent submits serialize on the profile row (and the open
     assessment), so the second sees the first's Program."""
