@@ -43,8 +43,9 @@ def forge_strings():
         "chime_gong": _("Deep Gong"),
         "chime_triad": _("Arcane Triad"),
         # Timers
-        "sw_start": _("▶ Start"),
-        "sw_stop": _("⏸ Stop"),
+        # The ▶ / ■ glyph lives in the button's icon span (#133), not in the label.
+        "sw_start": _("Start"),
+        "sw_stop": _("Stop"),
         "rested": _("✓ Rested"),
         "rest_m_s": pgettext("rest time", "%(m)sm %(s)ss"),
         "rest_m": pgettext("rest time", "%(m)s min"),
@@ -136,6 +137,7 @@ def forge_strings():
         "err_forge_program": _("Couldn't forge the program."),
         "retake_confirm": _("Retake the Trial? Your current program will be replaced (history is kept)."),
         "retake_opened": _("Fresh Trial opened. Enter your new results."),
+        "trial_already_recorded": _("This Trial was already recorded."),
         "err_retake": _("Couldn't start a retake."),
         # Today / unfinished session
         "no_program": _("No program yet — take the Trial."),

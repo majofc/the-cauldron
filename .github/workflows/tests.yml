@@ -1,0 +1,63 @@
+# Runs The Cauldron's pytest suite inside arcano (#139).
+# The check is named `tests`: develop requires it, and arcano's render-deploy.yml
+# reads it for the the_cauldron pointer before deploying.
+name: Tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths-ignore: ['**.md', '.claude/**']
+  # develop: gives each develop head its own check (deploy-main reads it).
+  # main: the check render-deploy waits for after deploy-main promotes.
+  push:
+    branches: [develop, main]
+    paths-ignore: ['**.md', '.claude/**']
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    # Drafts don't run. Fork PRs don't run either: they get no secrets.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.draft == false &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Same image as arcano's Dockerfile, so the visual baselines (rendered in
+    # the web container) see the same fonts.
+    container: python:3.11-slim
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arcano
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Get the suite action
+        uses: actions/checkout@v4
+        with:
+          path: .cauldron-ci
+          sparse-checkout: .github/actions
+          persist-credentials: false
+
+      - name: Run the suite
+        uses: ./.cauldron-ci/.github/actions/cauldron-suite
+        with:
+          token: ${{ secrets.ARCANO_READ_TOKEN }}
+          arcano-ref: develop
+          submodules: develop
+          # PR: GitHub's merge of the PR into its base. Push: the pushed commit.
+          cauldron-ref: ${{ github.sha }}

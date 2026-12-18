@@ -1,0 +1,124 @@
+name: The Cauldron test suite
+description: >
+  Assembles arcano (private) with its submodules, installs the same system and
+  Python dependencies as arcano's Dockerfile, and runs the the_cauldron pytest
+  suite. Meant to run inside `container: python:3.11-slim` with a Postgres 16
+  service named `postgres`, so the Playwright visual tests render with the same
+  fonts as the committed baselines. Used by this repo's tests.yml and by
+  arcano's render-deploy.yml.
+
+inputs:
+  token:
+    description: Read-only token with Contents:Read on arcano and its private submodules.
+    required: true
+  arcano-ref:
+    description: Branch or SHA of majofc/arcano to test against.
+    default: develop
+  submodules:
+    description: >
+      `develop` checks out every submodule at its develop head (arcano's
+      pointers lag until deploy-main). `pointer` uses the SHAs arcano-ref pins,
+      i.e. exactly what is about to be deployed.
+    default: develop
+  cauldron-ref:
+    description: Optional the-cauldron SHA/branch that replaces the_cauldron/ (e.g. the PR commit).
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: System packages
+      shell: bash
+      run: |
+        apt-get update -qq
+        # Same build deps as arcano's Dockerfile, plus git for the checkouts.
+        apt-get install -y -qq --no-install-recommends git ca-certificates gcc gettext libpq-dev >/dev/null
+
+    - name: Assemble arcano + submodules
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        ARCANO_REF: ${{ inputs.arcano-ref }}
+        SUBMODULES: ${{ inputs.submodules }}
+        CAULDRON_REF: ${{ inputs.cauldron-ref }}
+      run: |
+        set -euo pipefail
+        if [ -z "$TOKEN" ]; then
+          echo "::error::No read token: set the ARCANO_READ_TOKEN secret (the-cauldron README → CI)."
+          exit 1
+        fi
+        git config --global --add safe.directory '*'
+        git config --global advice.detachedHead false
+        # Authenticate via a header (as actions/checkout does) so the token never
+        # appears in a URL, a remote config or an error message.
+        AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+        echo "::add-mask::$AUTH"
+        git config --global http.https://github.com/.extraheader "AUTHORIZATION: basic $AUTH"
+
+        fetch_into() {  # <dir> <repo url> <ref: branch or sha>
+          rm -rf "$1"
+          git init -q "$1"
+          git -C "$1" fetch -q --depth 1 "$2" "$3"
+          git -C "$1" checkout -q FETCH_HEAD
+          echo "$1 → $3 @ $(git -C "$1" rev-parse --short HEAD)"
+        }
+
+        fetch_into arcano https://github.com/majofc/arcano.git "$ARCANO_REF"
+        cd arcano
+        git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | while read -r key path; do
+          name=${key#submodule.}; name=${name%.path}
+          # Docusaurus site, not a Django app — not needed to run tests.
+          [ "$path" = scholomancy_docs ] && continue
+          url=$(git config -f .gitmodules "submodule.$name.url")
+          if [ "$path" = the_cauldron ] && [ -n "$CAULDRON_REF" ]; then
+            ref=$CAULDRON_REF
+          elif [ "$SUBMODULES" = pointer ]; then
+            ref=$(git ls-tree HEAD "$path" | awk '{print $3}')
+          else
+            ref=develop
+          fi
+          fetch_into "$path" "$url" "$ref"
+        done
+        git config --global --unset-all http.https://github.com/.extraheader
+
+    - name: Python dependencies + Chromium
+      shell: bash
+      working-directory: arcano
+      env:
+        PIP_ROOT_USER_ACTION: ignore
+        PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      run: |
+        pip install -q --no-cache-dir --upgrade "pip>=26.2" "setuptools>=84.1" "wheel>=0.46.2"
+        pip install -q --no-cache-dir -r requirements.txt
+        playwright install --with-deps chromium >/dev/null
+
+    - name: Run the_cauldron tests
+      shell: bash
+      working-directory: arcano
+      env:
+        # Without DEBUG, SECURE_SSL_REDIRECT is on and view tests get 301s.
+        DEBUG: 'True'
+        DATABASE_URL: postgres://postgres:postgres@postgres:5432/arcano
+        DB_SSL_REQUIRE: 'false'
+        SENTRY_DSN: ''
+        POSTHOG_PROJECT_API_KEY: ''
+        # tools_communication.send_email refuses to send without a sender, and
+        # the sign-up tests read the mail it leaves in mail.outbox.
+        DEFAULT_FROM_EMAIL: ci@example.invalid
+      run: |
+        # Throwaway key for this run only; not a secret.
+        export SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')
+        # --tb=line: the-cauldron's logs are public, and a full traceback could
+        # print source and locals from arcano's private code. A failure shows
+        # its test id plus file:line and message; reproduce locally for more.
+        python -m pytest the_cauldron -q --create-db -n auto -p no:cacheprovider --tb=line
+
+    - name: Upload failure artifacts
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: cauldron-test-failures
+        # Visual diffs only: these screenshots are of this app's own pages.
+        path: arcano/the_cauldron/tests/visual_baselines/*.actual.png
+        if-no-files-found: ignore
+        retention-days: 14

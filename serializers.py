@@ -507,6 +507,9 @@ class AssessmentResultInputSerializer(serializers.Serializer):
 
 class AssessmentInputSerializer(serializers.Serializer):
     results = AssessmentResultInputSerializer(many=True, allow_empty=False)
+    # The web Trial form sends true: a submit over an active Program is a new
+    # Trial, not a retry (see ``forge.submit_assessment``).
+    new_trial = serializers.BooleanField(required=False, default=False)
     # Ignored: every program is one all-patterns day. Kept for cached clients.
     split = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 

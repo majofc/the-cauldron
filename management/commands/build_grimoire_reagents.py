@@ -57,6 +57,19 @@ NUTRIENT_NUMBERS = {
     "vit_c_mg": ["401"],
     "vit_d_ug": ["328"],
     "vit_b12_ug": ["418"],
+    # #125
+    "thiamin_mg": ["404"],
+    "riboflavin_mg": ["405"],
+    "niacin_mg": ["406"],
+    "pantothenic_mg": ["410"],
+    "vit_b6_mg": ["415"],
+    "folate_ug": ["435"],  # µg DFE
+    "vit_e_mg": ["323"],  # α-tocopherol
+    "vit_k_ug": ["430"],  # phylloquinone
+    "zinc_mg": ["309"],
+    "magnesium_mg": ["304"],
+    "selenium_ug": ["317"],
+    "phosphorus_mg": ["305"],
 }
 
 # SR Legacy food categories whose plain foods carry no added sugar.
@@ -165,6 +178,8 @@ REAGENTS = [
 # Facts USDA has no portion data for. Water is 1 g/ml by definition.
 OVERRIDES = {
     175103: {"density_g_per_ml": 1.0, "grams_per_unit": {"cup": 236.59, "tbsp": 14.79, "tsp": 4.93}},
+    # Almonds: one kernel, from USDA's "1 oz (23 whole kernels)" = 28.35 g.
+    170567: {"grams_per_unit": {"cup": 143.0, "piece": 1.2}},
 }
 
 
