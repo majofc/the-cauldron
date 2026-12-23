@@ -264,11 +264,11 @@ class TestNutritionApi:
     def test_private_spell_of_someone_else_is_404(self, bob, porridge):
         assert _nutrition(_client(bob), porridge).status_code == 404
 
-    def test_matches_a_hand_computed_seed_spell(self, alice):
+    def test_matches_a_hand_computed_seed_spell(self, alice, starter_spells):
         """The Strawberry Banana Smoothie, computed straight from the seed files."""
         call_command("seed_grimoire")
         reagents = {r["fdc_id"]: r for r in json.loads((SEED / "grimoire_reagents.json").read_text("utf-8"))["reagents"]}
-        seed = next(s for s in json.loads((SEED / "grimoire_spells.json").read_text("utf-8"))["spells"]
+        seed = next(s for s in json.loads(starter_spells.read_text("utf-8"))["spells"]
                     if s["title"] == "Strawberry Banana Smoothie")
         expected = {"kcal": 0.0, "protein_g": 0.0, "fat_g": 0.0}
         for fdc_id, qty, unit, *_notes in seed["lines"]:

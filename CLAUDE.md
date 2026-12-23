@@ -546,8 +546,10 @@ upper bound). `reagents_missing_data` names only reagents missing the basics (`C
 `seed_data/grimoire_staff_reagents.json` (staff-entered products USDA lacks, from their labels — e.g. Mexican
 Coca-Cola, 1 `glass` = 250 ml; `source=staff`, approved, keyed by English name, owned by the system user;
 values not on the label stay null) and
-`seed_data/grimoire_spells.json` (13 public spells owned by the inactive system user
-`the-grimoire`, email `the-grimoire@system.invalid` — `auth_user` has a unique email). Rebuild the
+`seed_data/grimoire_spells.json` (public starter spells owned by the inactive system user
+`the-grimoire`, email `the-grimoire@system.invalid` — `auth_user` has a unique email). **It ships no spells since
+#126** (prod's dry run kept none of the 13). Tests that need starter spells take the `starter_spells` fixture
+(`conftest.py`), which seeds the former 13 from `tests/fixtures/starter_spells.json`. Rebuild the
 reagent file from a USDA download with `build_grimoire_reagents <sr_legacy.json>` (see its docstring).
 `prune_seed_spells [--dry-run] [--write-seed-file]` (#126) deletes the starter spells the owner (`SUPERADMIN_EMAIL`)
 never cast, logged, planned or forked (others' use doesn't count; history keeps title snapshots; forks stay) and can

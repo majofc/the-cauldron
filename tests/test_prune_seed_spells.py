@@ -21,7 +21,7 @@ OWNER = "owner@example.com"
 
 
 @pytest.fixture
-def seeded(db):
+def seeded(db, starter_spells):
     call_command("seed_grimoire", stdout=StringIO())
 
 
@@ -87,9 +87,9 @@ def test_history_keeps_titles_of_deleted_spells(seeded, owner):
     assert entry.spell is None and entry.label == "Banana Oat Pancakes"
 
 
-def test_seed_file_rewrite_stops_recreation(seeded, owner, tmp_path, monkeypatch):
+def test_seed_file_rewrite_stops_recreation(seeded, owner, starter_spells, tmp_path, monkeypatch):
     spells_file = tmp_path / prune.SPELLS_FILE
-    original = (prune.SEED_DIR / prune.SPELLS_FILE).read_text(encoding="utf-8")
+    original = starter_spells.read_text(encoding="utf-8")
     spells_file.write_text(original, encoding="utf-8")
     monkeypatch.setattr(prune, "SEED_DIR", tmp_path)
     keep = _spell("Classic Guacamole")
@@ -105,6 +105,14 @@ def test_seed_file_rewrite_stops_recreation(seeded, owner, tmp_path, monkeypatch
         json.loads(spells_file.read_text(encoding="utf-8")) if name == prune.SPELLS_FILE else real_load(name)))
     call_command("seed_grimoire", stdout=StringIO())
     assert list(prune.seed_spells().values_list("title", flat=True)) == ["Classic Guacamole"]
+
+
+def test_shipped_seed_file_has_no_starter_spells(db):
+    """Prod's dry run kept none of the 13 (#126): the real file ships no spells, so
+    the boot-time seed_grimoire never recreates the ones the prune deleted."""
+    assert json.loads((prune.SEED_DIR / prune.SPELLS_FILE).read_text(encoding="utf-8"))["spells"] == []
+    call_command("seed_grimoire", stdout=StringIO())
+    assert not prune.seed_spells().exists()
 
 
 def test_needs_an_owner(seeded, monkeypatch):

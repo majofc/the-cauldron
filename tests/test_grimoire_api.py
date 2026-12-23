@@ -601,7 +601,7 @@ class TestPage:
 
 
 class TestSeed:
-    def test_seed_is_idempotent_and_big_enough(self, db):
+    def test_seed_is_idempotent_and_big_enough(self, db, starter_spells):
         call_command("seed_grimoire")
         counts = (Reagent.objects.count(), Spell.objects.count(), SpellReagent.objects.count())
         call_command("seed_grimoire")
@@ -616,7 +616,7 @@ class TestSeed:
         assert not owner.is_active and not owner.has_usable_password()
         assert all(s.title_es and s.description_es and len(s.steps_es) == len(s.steps) for s in public)
 
-    def test_rerun_leaves_seeded_rows_and_moderation_alone(self, db):
+    def test_rerun_leaves_seeded_rows_and_moderation_alone(self, db, starter_spells):
         call_command("seed_grimoire")
         spell = Spell.objects.filter(visibility="public").first()
         stamp = spell.updated_at
@@ -636,7 +636,7 @@ class TestSeed:
         assert chia.status == "private"  # …but never re-approves
         assert spell.visibility == "private"  # …or re-publishes
 
-    def test_seed_survives_duplicated_starter_titles(self, db):
+    def test_seed_survives_duplicated_starter_titles(self, db, starter_spells):
         call_command("seed_grimoire")
         spell = Spell.objects.filter(visibility="public").first()
         Spell.objects.create(owner=spell.owner, title=spell.title, visibility="private")
