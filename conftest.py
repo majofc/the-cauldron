@@ -3,6 +3,9 @@
 Django settings come from the parent repo's root ``pytest.ini``.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 
 
@@ -20,6 +23,22 @@ def _adults_by_default(request, monkeypatch):
     from the_cauldron.services import age_gate
 
     monkeypatch.setattr(age_gate, "blocked", lambda user, today=None: None)
+
+
+STARTER_SPELLS = Path(__file__).resolve().parent / "tests" / "fixtures" / "starter_spells.json"
+
+
+@pytest.fixture
+def starter_spells(monkeypatch):
+    """``seed_grimoire`` seeds the 13 former starter spells instead of the real
+    ``seed_data/grimoire_spells.json``, which ships none since #126. The seeding
+    code (idempotence, moderation, nutrition) keeps its coverage. Returns the path."""
+    from the_cauldron.management.commands import seed_grimoire
+
+    real_load = seed_grimoire._load
+    monkeypatch.setattr(seed_grimoire, "_load", lambda name: (
+        json.loads(STARTER_SPELLS.read_text(encoding="utf-8")) if name == "grimoire_spells.json" else real_load(name)))
+    return STARTER_SPELLS
 
 
 @pytest.fixture(autouse=True)
